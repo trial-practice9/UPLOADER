@@ -1,0 +1,116 @@
+<h2>{{ repo.name }}</h2>
+<p>{{ repo.description }}</p>
+
+<h3>Upload Files / Folders</h3>
+
+<form method="post" enctype="multipart/form-data" id="uploadForm">
+  {% csrf_token %}
+
+  <div class="drop-zone" id="drop-zone">
+    <p>Drag & Drop files/folders here <br> or <br> Click to select</p>
+    <input type="file" id="fileInput" name="files" multiple hidden>
+    <!-- <input type="file" id="fileInput" name="files" multiple webkitdirectory> -->
+
+  </div>
+
+  <button type="submit">Upload</button>
+</form>
+
+<h3>Files:</h3>
+<ul id="preview"></ul>
+
+<ul>
+  {% for file in repo.files.all %}
+    <li><a href="{{ file.file.url }}">{{ file.file.name }}</a></li>
+  {% empty %}
+    <li>No files yet.</li>
+  {% endfor %}
+</ul>
+
+<style>
+.drop-zone {
+  width: 100%;
+  padding: 30px;
+  border: 2px dashed #4a90e2;
+  border-radius: 10px;
+  text-align: center;
+  cursor: pointer;
+  margin-bottom: 15px;
+  background: #fafafa;
+  transition: 0.3s;
+}
+.drop-zone.dragover {
+  background: #e1f0ff;
+  border-color: #2a6edc;
+}
+</style>
+
+<script>
+const dropZone = document.getElementById("drop-zone");
+const fileInput = document.getElementById("fileInput");
+const preview = document.getElementById("preview");
+
+// Click → open file picker (can select files or folders depending on browser support)
+dropZone.addEventListener("click", () => fileInput.click());
+
+// Drag over
+dropZone.addEventListener("dragover", (e) => {
+  e.preventDefault();
+  dropZone.classList.add("dragover");
+});
+
+// Drag leave
+dropZone.addEventListener("dragleave", () => {
+  dropZone.classList.remove("dragover");
+});
+
+// Drop
+dropZone.addEventListener("drop", (e) => {
+  e.preventDefault();
+  dropZone.classList.remove("dragover");
+
+  handleItems(e.dataTransfer.items);
+});
+
+// Handle manual file selection
+fileInput.addEventListener("change", () => {
+  handleFiles(fileInput.files);
+});
+
+// --- Core logic ---
+function handleItems(items) {
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i].webkitGetAsEntry();
+    if (item) {
+      traverseFileTree(item);
+    }
+  }
+}
+
+function traverseFileTree(item, path = "") {
+  if (item.isFile) {
+    item.file((file) => {
+      showFile(path + file.name);
+    });
+  } else if (item.isDirectory) {
+    const dirReader = item.createReader();
+    dirReader.readEntries((entries) => {
+      for (let entry of entries) {
+        traverseFileTree(entry, path + item.name + "/");
+      }
+    });
+  }
+}
+
+function handleFiles(files) {
+  for (let file of files) {
+    showFile(file.webkitRelativePath || file.name);
+  }
+}
+
+function showFile(name) {
+  const li = document.createElement("li");
+  li.textContent = name;
+  preview.appendChild(li);
+}
+</script>
